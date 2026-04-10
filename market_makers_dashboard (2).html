@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Makers — 9 Números de Ouro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0d0d0d;}
+:root{
+  --mm-blue:#3B8FE8;
+  --mm-black:#0d0d0d;
+  --mm-border:#e4e8ef;
+  --mm-muted:#6b7280;
+  --mm-hint:#9ca3af;
+  --mm-good:#16a066;
+  --mm-warn:#d97706;
+  --mm-low:#dc2626;
+}
+.topbar{background:var(--mm-black);padding:16px 28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.logo .logo-market{font-size:15px;font-weight:600;color:var(--mm-blue);letter-spacing:0.1em;line-height:1.15;}
+.logo .logo-makers{font-size:15px;font-weight:600;color:#fff;letter-spacing:0.1em;line-height:1.15;}
+.period-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.period-wrap select{background:#1e1e1e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:6px;font-size:12px;padding:5px 10px;cursor:pointer;}
+.sem-badge{background:var(--mm-blue);color:#fff;font-size:11px;font-weight:500;padding:5px 12px;border-radius:4px;letter-spacing:0.04em;}
+.body{padding:0 28px 3rem;}
+.section-label{font-size:10px;font-weight:600;color:var(--mm-blue);letter-spacing:0.12em;text-transform:uppercase;margin:28px 0 12px;display:flex;align-items:center;gap:10px;}
+.section-label::after{content:'';flex:1;height:1px;background:var(--mm-border);}
+.block{background:#fff;border:1px solid var(--mm-border);border-radius:12px;margin-bottom:12px;overflow:hidden;}
+.block.hero{border-color:var(--mm-blue);border-width:1.5px;}
+.block-top{display:grid;grid-template-columns:220px 1fr;min-height:80px;}
+.block-meta{padding:18px 22px;border-right:1px solid var(--mm-border);}
+.block-name{font-size:10px;font-weight:600;color:var(--mm-muted);letter-spacing:0.07em;text-transform:uppercase;margin-bottom:8px;}
+.block-acum-label{font-size:10px;color:var(--mm-hint);margin-bottom:3px;}
+.block-acum{font-size:22px;font-weight:500;color:var(--mm-blue);}
+.block-acum.lg{font-size:26px;}
+.block-prog{padding:18px 22px;display:flex;flex-direction:column;justify-content:center;}
+.prog-header{display:flex;justify-content:space-between;font-size:11px;color:var(--mm-hint);margin-bottom:7px;}
+.pct{font-weight:600;}
+.pct.good{color:var(--mm-good);}
+.pct.warn{color:var(--mm-warn);}
+.pct.low{color:var(--mm-low);}
+.bar-bg{height:6px;background:#eef0f3;border-radius:99px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:99px;transition:width 0.4s;}
+.bar-fill.good{background:var(--mm-good);}
+.bar-fill.warn{background:var(--mm-warn);}
+.bar-fill.low{background:var(--mm-low);}
+.no-meta{font-size:11px;color:var(--mm-hint);font-style:italic;}
+.week-row{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--mm-border);}
+.week-cell{padding:14px 18px;text-align:center;border-right:1px solid var(--mm-border);background:#fff;}
+.week-cell:last-child{border-right:none;}
+.wc-label{font-size:10px;font-weight:600;color:var(--mm-hint);letter-spacing:0.06em;margin-bottom:6px;}
+.wc-val{font-size:16px;font-weight:500;color:#0d0d0d;cursor:pointer;outline:none;}
+.wc-val.empty{color:var(--mm-hint);font-weight:400;}
+.wc-val.auto{color:var(--mm-blue);cursor:default;}
+.wc-val:not(.auto):hover{color:var(--mm-blue);}
+.auto-badge{display:inline-block;font-size:9px;font-weight:600;color:var(--mm-blue);background:#e8f1fd;border-radius:3px;padding:1px 5px;letter-spacing:0.04em;margin-left:6px;vertical-align:middle;}
+.chart-row{border-top:1px solid var(--mm-border);padding:16px 22px;}
+.chart-wrap{position:relative;width:100%;height:110px;}
+.edit-hint{font-size:11px;color:var(--mm-hint);text-align:center;margin-top:1.5rem;}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-market">MARKET</div>
+    <div class="logo-makers">MAKERS</div>
+  </div>
+  <div class="period-wrap">
+    <select id="mesRef">
+      <option>Jan</option><option>Fev</option><option selected>Mar</option><option>Abr</option>
+      <option>Mai</option><option>Jun</option><option>Jul</option><option>Ago</option>
+      <option>Set</option><option>Out</option><option>Nov</option><option>Dez</option>
+    </select>
+    <select id="anoRef">
+      <option>2024</option><option>2025</option><option selected>2026</option>
+    </select>
+    <select id="semRef">
+      <option>S1</option><option>S2</option><option>S3</option><option selected>S4</option>
+    </select>
+    <span class="sem-badge" id="semBadge">Semana atual: S4</span>
+  </div>
+</div>
+
+<div class="body">
+  <div class="section-label">Receita</div>
+  <div id="receitaBlocks"></div>
+  <div class="section-label">Spotify</div>
+  <div id="spotifyBlocks"></div>
+  <div class="section-label">Legend & Leads</div>
+  <div id="restBlocks"></div>
+  <p class="edit-hint">Clique em qualquer valor para editar · Enter para confirmar · Digite - para semanas sem resultado</p>
+</div>
+
+<script>
+const WEEKS=['S1','S2','S3','S4'];
+const BLUE='#3B8FE8', GREEN='#16a066', PURPLE='#7c3aed';
+const charts={};
+
+const data={
+  receita_total:   {name:'Receita Total',       meta:816000,  tipo:'moeda',   semanas:[null,null,null,null], hero:true, computed:true},
+  receita_b2c:     {name:'Receita B2C',         meta:350000,  tipo:'moeda',   semanas:[null,null,null,null]},
+  receita_b2b:     {name:'Receita B2B',         meta:400000,  tipo:'moeda',   semanas:[null,null,null,null]},
+  receita_youtube: {name:'Receita YouTube',     meta:81000,   tipo:'moeda',   semanas:[null,null,null,null]},
+  spotify_geral:   {name:'Spotify — geral',     meta:null,    tipo:'posicao', semanas:[null,null,null,null]},
+  spotify_neg:     {name:'Spotify — negócios',  meta:null,    tipo:'posicao', semanas:[null,null,null,null]},
+  legend:          {name:'Legend — patrimônio', meta:null,    tipo:'moeda',   semanas:[null,null,null,null]},
+  leads_totais:    {name:'Novos leads totais',  meta:null,    tipo:'leads',   semanas:[null,null,null,null]},
+  leads_org:       {name:'Leads orgânicos',     meta:5000,    tipo:'leads',   semanas:[null,null,null,null]},
+};
+
+const SOMA_KEYS=['receita_b2c','receita_b2b','receita_youtube'];
+
+function computeTotal(){
+  WEEKS.forEach((_,i)=>{
+    const vals=SOMA_KEYS.map(k=>data[k].semanas[i]);
+    const allNull=vals.every(v=>v===null||v===undefined);
+    data.receita_total.semanas[i]=allNull?null:vals.reduce((a,v)=>a+(v||0),0);
+  });
+}
+computeTotal();
+
+function fmtM(v){
+  if(v===null||v===undefined||v==='') return '—';
+  const n=parseFloat(String(v).replace(/\./g,'').replace(',','.'));
+  if(isNaN(n)) return '—';
+  if(n>=1000000){
+    const m=n/1000000;
+    const s=m%1===0?m.toFixed(0):m.toFixed(3).replace(/0+$/,'').replace('.',',');
+    return 'R$\u00a0'+s+'\u00a0M';
+  }
+  if(n>=1000){
+    const k=n/1000;
+    const s=k%1===0?k.toFixed(0):k.toFixed(2).replace(/0+$/,'').replace('.',',');
+    return 'R$\u00a0'+s+'\u00a0K';
+  }
+  return 'R$\u00a0'+n.toLocaleString('pt-BR');
+}
+function fmtL(v){
+  if(v===null||v===undefined||v==='') return '—';
+  const n=parseFloat(String(v).replace(/\./g,'').replace(',','.'));
+  if(isNaN(n)) return '—';
+  return n.toLocaleString('pt-BR');
+}
+const fmtP=v=>(v===null||v===undefined||v==='')?'—':'#'+v;
+const fmtV=(v,t)=>t==='moeda'?fmtM(v):t==='leads'?fmtL(v):fmtP(v);
+
+function parseInput(raw,tipo){
+  raw=String(raw).trim();
+  if(raw==='-'||raw==='—'||raw==='') return null;
+  let clean=raw.replace(/[^0-9.,MmKk]/g,'');
+  const isM=/[Mm]$/.test(clean);
+  const isK=/[Kk]$/.test(clean);
+  clean=clean.replace(/[MmKk]$/,'').replace(/\./g,'').replace(',','.');
+  const n=parseFloat(clean);
+  if(isNaN(n)) return null;
+  if(isM) return n*1000000;
+  if(isK) return n*1000;
+  return tipo==='posicao'?Math.round(n):n;
+}
+
+const acum=k=>data[k].semanas.reduce((a,b)=>a+(b!=null?b:0),0);
+const pctCls=p=>p>=85?'good':p>=60?'warn':'low';
+
+function refreshProgInner(key,a){
+  const d=data[key]; if(!d.meta||d.tipo==='posicao') return;
+  const p=Math.min(Math.round(a/d.meta*100),999);
+  const c=pctCls(p);
+  const pe=document.getElementById('pct_'+key);
+  const be=document.getElementById('bar_'+key);
+  if(pe){pe.textContent=p+'%';pe.className='pct '+c;}
+  if(be){be.style.width=Math.min(p,100)+'%';be.className='bar-fill '+c;}
+}
+function refreshProg(key){refreshProgInner(key,acum(key));}
+
+function refreshAcum(key){
+  const d=data[key];
+  const el=document.getElementById('acum_'+key);
+  if(!el) return;
+  if(d.tipo==='posicao'){
+    const last=d.semanas.filter(v=>v!=null).slice(-1)[0];
+    el.textContent=last!=null?fmtP(last):'—';
+  } else {
+    el.textContent=fmtV(acum(key),d.tipo);
+  }
+}
+
+function refreshChart(key){
+  const c=charts[key]; if(!c) return;
+  c.data.datasets[0].data=data[key].semanas.map(v=>v!=null?v:null);
+  c.update();
+}
+
+function refreshTotal(){
+  computeTotal();
+  const d=data.receita_total;
+  const a=acum('receita_total');
+  const acumEl=document.getElementById('acum_receita_total');
+  if(acumEl) acumEl.textContent=fmtV(a,d.tipo);
+  WEEKS.forEach((_,i)=>{
+    const el=document.getElementById('wcell_receita_total_'+i);
+    if(!el) return;
+    const v=d.semanas[i];
+    el.textContent=v===null?'—':fmtV(v,d.tipo);
+    el.className='wc-val auto'+(v===null?' empty':'');
+  });
+  refreshProgInner('receita_total',a);
+  refreshChart('receita_total');
+}
+
+function makeEditable(key,wi,el){
+  if(data[key].computed) return;
+  const d=data[key];
+  el.contentEditable=true; el.focus();
+  const sel=window.getSelection(),r=document.createRange();
+  r.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(r);
+  const done=e=>{
+    if(e.type==='keydown'&&e.key!=='Enter') return;
+    e.preventDefault();
+    el.contentEditable=false;
+    const raw=el.textContent.trim();
+    const n=parseInput(raw,d.tipo);
+    d.semanas[wi]=n;
+    if(n===null){
+      el.textContent='—';
+      el.classList.add('empty');
+    } else {
+      el.textContent=fmtV(n,d.tipo);
+      el.classList.remove('empty');
+    }
+    refreshProg(key);
+    refreshAcum(key);
+    refreshChart(key);
+    if(SOMA_KEYS.includes(key)) refreshTotal();
+    el.onblur=el.onkeydown=null;
+  };
+  el.onblur=done; el.onkeydown=done;
+}
+
+function buildBlock(key){
+  const d=data[key];
+  const isPos=d.tipo==='posicao';
+  const isComputed=!!d.computed;
+  const a=isPos?(d.semanas.filter(v=>v!=null).slice(-1)[0]??null):acum(key);
+
+  let progHTML='';
+  if(d.meta){
+    const pval=isPos?0:a;
+    const p=Math.min(Math.round(pval/d.meta*100),999);
+    const c=pctCls(p);
+    progHTML=`<div class="prog-header"><span>Meta: ${fmtV(d.meta,d.tipo)}</span><span class="pct ${c}" id="pct_${key}">${p}%</span></div>
+      <div class="bar-bg"><div class="bar-fill ${c}" id="bar_${key}" style="width:${Math.min(p,100)}%"></div></div>`;
+  } else {
+    progHTML=`<p class="no-meta">Sem meta definida</p>`;
+  }
+
+  let weekCells='';
+  d.semanas.forEach((v,i)=>{
+    const isEmpty=v===null||v===undefined;
+    const cls='wc-val'+(isComputed?' auto':'')+(isEmpty?' empty':'');
+    const clickAttr=isComputed?'':` onclick="makeEditable('${key}',${i},this)"`;
+    weekCells+=`<div class="week-cell">
+      <div class="wc-label">${WEEKS[i]}</div>
+      <div class="${cls}" id="wcell_${key}_${i}"${clickAttr}>${isEmpty?'—':fmtV(v,d.tipo)}</div>
+    </div>`;
+  });
+
+  const nameBadge=isComputed?`${d.name}<span class="auto-badge">automático</span>`:d.name;
+
+  return `<div class="block${d.hero?' hero':''}">
+    <div class="block-top">
+      <div class="block-meta">
+        <div class="block-name">${nameBadge}</div>
+        <div class="block-acum-label">${isPos?'Última posição registrada':'Acumulado do mês'}</div>
+        <div class="block-acum${d.hero?' lg':''}" id="acum_${key}">${fmtV(a,d.tipo)}</div>
+      </div>
+      <div class="block-prog">${progHTML}</div>
+    </div>
+    <div class="week-row">${weekCells}</div>
+    <div class="chart-row"><div class="chart-wrap"><canvas id="chart_${key}"></canvas></div></div>
+  </div>`;
+}
+
+document.getElementById('receitaBlocks').innerHTML=['receita_total','receita_b2c','receita_b2b','receita_youtube'].map(buildBlock).join('');
+document.getElementById('spotifyBlocks').innerHTML=['spotify_geral','spotify_neg'].map(buildBlock).join('');
+document.getElementById('restBlocks').innerHTML=['legend','leads_totais','leads_org'].map(buildBlock).join('');
+
+function initChart(key){
+  const d=data[key];
+  const canvas=document.getElementById('chart_'+key); if(!canvas) return;
+  const isPos=d.tipo==='posicao';
+  const color=d.tipo==='moeda'?BLUE:d.tipo==='leads'?PURPLE:GREEN;
+  charts[key]=new Chart(canvas,{
+    type:isPos?'line':'bar',
+    data:{labels:WEEKS,datasets:[{
+      data:d.semanas.map(v=>v!=null?v:null),
+      backgroundColor:isPos?'transparent':color+'18',
+      borderColor:color,borderWidth:isPos?2:0,borderRadius:isPos?0:6,
+      pointBackgroundColor:color,pointRadius:isPos?5:0,
+      pointBorderColor:'#fff',pointBorderWidth:2,
+      spanGaps:false,fill:false,tension:0.35,
+    }]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{
+        backgroundColor:'#0d0d0d',borderColor:color,borderWidth:1,
+        titleColor:'#fff',bodyColor:'rgba(255,255,255,0.7)',
+        callbacks:{label:ctx=>ctx.parsed.y!=null?fmtV(ctx.parsed.y,d.tipo):'Sem dados'}
+      }},
+      scales:{
+        y:{reverse:isPos,
+          ticks:{color:'#9ca3af',font:{size:10},callback:v=>fmtV(v,d.tipo),maxTicksLimit:4},
+          grid:{color:'#f0f0f0'},border:{display:false}},
+        x:{ticks:{color:'#9ca3af',font:{size:11}},grid:{display:false},border:{display:false}}
+      }
+    }
+  });
+}
+Object.keys(data).forEach(initChart);
+
+document.getElementById('semRef').addEventListener('change',function(){
+  document.getElementById('semBadge').textContent='Semana atual: '+this.value;
+});
+</script>
+</body>
+</html>
